@@ -1,0 +1,40 @@
+Imperative (Bash) vs Declarative (Puppet)
+
+CORE DIFFERENCE
+Speaking as your DevOps Architect: the job is the same, but what you’re writing down is different. In Bash you describe the steps. In Puppet you describe the result.
+Bash is imperative: “do this, then this.” It runs your commands without knowing what you were trying to achieve. Puppet is declarative: “this should be true.” It checks the current state and changes only what doesn’t match.
+
+BASH EXAMPLE
+# Bash: you handle the checks
+apt-get update
+apt-get install -y nginx
+grep -qxF 'server_tokens off;' /etc/nginx/conf.d/security.conf 2>/dev/null \
+  || echo 'server_tokens off;' >> /etc/nginx/conf.d/security.conf
+systemctl enable --now nginx
+systemctl reload nginx
+
+PUPPET EXAMPLE
+# Puppet: you state the end result
+package { 'nginx': ensure => installed }
+
+file { '/etc/nginx/conf.d/security.conf':
+  content => "server_tokens off;\n",
+  require => Package['nginx'],
+  notify  => Service['nginx'],
+}
+
+service { 'nginx': ensure => running, enable => true }
+
+IDEMPOTENCE
+The key idea is idempotence: running it once or 100 times leaves the same end state. Bash can be idempotent, but you have to build that into each step. The script above still reloads nginx every time, even when nothing changed. Most Puppet resources are idempotent by design.
+
+AT 1000 SERVERS
+At 1000 servers, a company leans towards Puppet for these reasons:
+- Drift: someone will edit a server by hand. The Puppet agent, by default every 30 minutes, detects and corrects differences in the resources it manages.
+- Partial failure: if a script dies halfway on 40 machines, you have to work out where each one stopped. With Puppet, you fix the cause and the next run converges them.
+- Visibility and audit: central reports show what changed and what failed, and manifests in Git record what the servers should look like.
+- Mixed systems: package works across different package managers, though package names and file paths may still differ.
+
+NUANCE
+I’d challenge the word “always”, though. A company might pick Ansible, Chef or immutable server images instead, and Bash is still sensible for bootstrapping, one-off fixes and quick debugging. The better claim is that large fleets need declared state and continuous enforcement, and Puppet is one way to get that.
+So the project isn’t really redundant: writing the Bash version shows you the work Puppet is doing for you.
